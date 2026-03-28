@@ -1,0 +1,102 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"
+"http://www.w3.org/TR/html4/loose.dtd">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<title>Relative Distance</title>
+<style type="text/css">
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    background: #1e1e2e;
+    color: #e0e0f0;
+    padding: 12px;
+    margin: 0;
+  }
+  h2 { font-size: 14px; font-weight: bold; color: #7c9ef8; margin: 0 0 8px 0; }
+  .section {
+    background: #27273a;
+    border: 1px solid #3a3a52;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+  }
+  .sec-title {
+    font-size: 10px; font-weight: bold; letter-spacing: .1em;
+    text-transform: uppercase; color: #7c9ef8; margin-bottom: 4px;
+  }
+  .sublabel { font-size: 11px; color: #7c9ef8; margin-bottom: 3px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 2px 3px; vertical-align: middle; }
+  select {
+    background: #1e1e2e; color: #e0e0f0;
+    border: 1px solid #3a3a52; padding: 2px 4px;
+    font-size: 12px; width: 100%;
+  }
+  input[type=text] {
+    background: #1e1e2e; color: #e0e0f0;
+    border: 1px solid #3a3a52; padding: 3px 6px;
+    font-size: 13px; width: 90px;
+  }
+  .lbl { color: #9090b0; font-weight: bold; white-space: nowrap; width: 30px; }
+  #StatusMsg { color: #a8d8a8; font-size: 11px; }
+  #RevertButton {
+    background: #3a2020; color: #f87c7c;
+    border: 1px solid #6a3a3a; padding: 4px 14px;
+    font-weight: bold; cursor: pointer; font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<form>
+<h2>Relative Distance</h2>
+
+<div class="section">
+  <div class="sec-title">&#9312; Reference</div>
+  <div class="sublabel"><span id="RefLabel">-</span></div>
+  <select id="RefSnap" name="RefSnap" class="LuaSelector">
+    <option value="1">-</option>
+  </select>
+</div>
+
+<div class="section">
+  <div class="sec-title">&#9313; Target (will move)</div>
+  <div class="sublabel"><span id="TgtLabel">-</span></div>
+  <select id="TgtSnap" name="TgtSnap" class="LuaSelector">
+    <option value="1">-</option>
+  </select>
+</div>
+
+<div class="section">
+  <div class="sec-title">&#9314; Desired Distance (Reference &rarr; Target)</div>
+  <table>
+    <tr>
+      <td class="lbl">dX</td>
+      <td><input type="text" id="DesiredDX" name="DesiredDX"></td>
+      <td style="width:16px;"></td>
+      <td class="lbl">dY</td>
+      <td><input type="text" id="DesiredDY" name="DesiredDY"></td>
+      <td style="width:8px;"></td>
+      <td>
+        <BUTTON style="background:#1e3a1e;color:#a8d8a8;border:1px solid #3a6a3a;font-size:11px;padding:3px 12px;font-weight:bold;cursor:pointer;" CLASS="LuaButton" ID="ApplyTrigger" type=button>Apply</BUTTON>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<table width="100%">
+  <tr><td><span id="StatusMsg">&nbsp;</span></td></tr>
+  <tr><td>
+    <table width="100%"><tr>
+      <td align="left">
+        <BUTTON ID="RevertButton" CLASS="LuaButton" type=button>Revert Changes</BUTTON>
+      </td>
+      <td align="right">
+        <BUTTON style="padding:4px 16px;font-weight:bold;cursor:pointer;font-size:12px;background:#27273a;color:#e0e0f0;border:1px solid #3a3a52;" CLASS="LuaButton" ID="ButtonOK" type=button>Close</BUTTON>
+      </td>
+    </tr></table>
+  </td></tr>
+</table>
+
+</form>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Gadget>
+  <Author>INVIA LLC</Author>
+  <Version>1.1</Version>
+  <n>Relative Distance</n>
+  <MenuEntry>Relative Distance...</MenuEntry>
+  <ToolTip>Position a vector at a precise distance from a reference point</ToolTip>
+  <Script>RelativeDistance.lua</Script>
+  <Shortcut></Shortcut>
+</Gadget>
