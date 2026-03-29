@@ -1,12 +1,12 @@
 -- VECTRIC LUA SCRIPT
 -- ============================================================
---  VectorPosition Gadget  v1.1
+--  VectorPosition Gadget  v1.0
 --  Select 1 or 2 vectors:
 --    1 vector  -> positions it relative to material edges
 --    2 vectors -> positions 2nd relative to 1st
 --
---  Compatible with: VCarve Pro V7.5+
---  Author: INVIA LLC
+--  Compatible with: VCarve Pro V9+
+--  Author: Dennis Ward
 -- ============================================================
 
 require "strict"
@@ -124,14 +124,27 @@ local function DoMove(dialog, dx, dy)
         return true
     end
 
+    -- Remember which snap indices are selected before rebuilding
+    local ref_label = dialog:GetDropDownListValue("RefSnap")
+    local tgt_label = dialog:GetDropDownListValue("TgtSnap")
+    local ref_idx = 1
+    local tgt_idx = 1
+    for i, p in ipairs(g_ref_snaps) do
+        if p.label == ref_label then ref_idx = i break end
+    end
+    for i, p in ipairs(g_tgt_snaps) do
+        if p.label == tgt_label then tgt_idx = i break end
+    end
+
     g_tgt_obj:Transform(TranslationMatrix2D(Vector2D(move_x, move_y)))
     g_job:Refresh2DView()
 
     local mb = MaterialBlock()
-    -- Target snaps never include material (target IS a vector)
     g_tgt_snaps = GetSnapPoints(g_tgt_obj, mb.Width, mb.Height, false)
 
-    local rp2, tp2 = GetCurrentSnaps(dialog)
+    -- Use same indices to get updated snap coords
+    local rp2 = g_ref_snaps[ref_idx] or g_ref_snaps[1]
+    local tp2  = g_tgt_snaps[tgt_idx] or g_tgt_snaps[1]
     UpdateDisplay(dialog, rp2, tp2)
 
     local bb = g_tgt_obj:GetBoundingBox()
@@ -167,15 +180,6 @@ function OnLuaButton_ApplyTrigger(dialog)
     return DoMove(dialog, dx, dy)
 end
 
--- Enter key / OK button does same as Apply
-function OnLuaButton_ButtonOK(dialog)
-    local dx = tonumber(dialog:GetTextField("DesiredDX"))
-    local dy = tonumber(dialog:GetTextField("DesiredDY"))
-    if dx and dy then
-        return DoMove(dialog, dx, dy)
-    end
-    return true
-end
 
 function OnLuaButton_RevertButton(dialog)
     local bb = g_tgt_obj:GetBoundingBox()
@@ -187,13 +191,25 @@ function OnLuaButton_RevertButton(dialog)
         return true
     end
 
+    local ref_label = dialog:GetDropDownListValue("RefSnap")
+    local tgt_label = dialog:GetDropDownListValue("TgtSnap")
+    local ref_idx = 1
+    local tgt_idx = 1
+    for i, p in ipairs(g_ref_snaps) do
+        if p.label == ref_label then ref_idx = i break end
+    end
+    for i, p in ipairs(g_tgt_snaps) do
+        if p.label == tgt_label then tgt_idx = i break end
+    end
+
     g_tgt_obj:Transform(TranslationMatrix2D(Vector2D(move_x, move_y)))
     g_job:Refresh2DView()
 
     local mb = MaterialBlock()
     g_tgt_snaps = GetSnapPoints(g_tgt_obj, mb.Width, mb.Height, false)
 
-    local rp, tp = GetCurrentSnaps(dialog)
+    local rp = g_ref_snaps[ref_idx] or g_ref_snaps[1]
+    local tp  = g_tgt_snaps[tgt_idx] or g_tgt_snaps[1]
     UpdateDisplay(dialog, rp, tp)
     dialog:SetInnerHtml("StatusMsg", "Reverted to original position.")
     return true
@@ -241,7 +257,7 @@ function main(script_path)
     local ref_label = ""
     local tgt_label = ""
     local ref_default_idx = 1
-    local tgt_default_idx = 5  -- BBox Center
+    local tgt_default_idx = 1  -- First Entry
 
     if #vecs == 1 then
         -- Single vector: reference = material, target = the vector
