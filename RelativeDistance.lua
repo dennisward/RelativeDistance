@@ -215,6 +215,7 @@ end
 -- ── Node dropdown changed ─────────────────────────────────────
 function OnLuaSelector_RefNode(dialog)
     local label = dialog:GetDropDownListValue("RefNode")
+    if label == "- Node -" or label == "- Grid Only -" then return true end
     local snap = FindSnapByLabel(g_ref_snaps, label)
     if snap then
         g_ref_snap = snap
@@ -341,11 +342,18 @@ function main(script_path)
     end
 
     -- Node-only dropdowns (no BBox entries)
-    dialog:AddDropDownList("RefNode", "- Node -")
-    dialog:AddDropDownListValue("RefNode", "- Node -")
-    for _, p in ipairs(g_ref_snaps) do
-        if string.sub(p.label, 1, 4) ~= "BBox" then
-            dialog:AddDropDownListValue("RefNode", p.label)
+    -- In single-vector mode, ref is material grid only - disable node dropdown
+    if ref_is_material then
+        -- Single vector mode: ref is material grid only, show disabled dropdown
+        dialog:AddDropDownList("RefNode", "- Grid Only -")
+        dialog:AddDropDownListValue("RefNode", "- Grid Only -")
+    else
+        dialog:AddDropDownList("RefNode", "- Node -")
+        dialog:AddDropDownListValue("RefNode", "- Node -")
+        for _, p in ipairs(g_ref_snaps) do
+            if string.sub(p.label, 1, 4) ~= "BBox" then
+                dialog:AddDropDownListValue("RefNode", p.label)
+            end
         end
     end
 
