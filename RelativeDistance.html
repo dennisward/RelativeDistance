@@ -22,10 +22,9 @@
   }
   .sec-title {
     font-size: 10px; font-weight: bold; letter-spacing: .1em;
-    text-transform: uppercase; color: #7c9ef8; margin-bottom: 4px;
+    text-transform: uppercase; color: #7c9ef8; margin-bottom: 6px;
   }
-  .sublabel { font-size: 11px; color: #7c9ef8; margin-bottom: 3px; }
-  table { border-collapse: collapse; width: 100%; }
+  table { border-collapse: collapse; }
   td { padding: 2px 3px; vertical-align: middle; }
   select {
     background: #1e1e2e; color: #e0e0f0;
@@ -38,6 +37,7 @@
     font-size: 13px; width: 90px;
   }
   .lbl { color: #9090b0; font-weight: bold; white-space: nowrap; width: 30px; }
+  .nodelbl { color: #9090b0; font-size: 11px; margin-bottom: 2px; }
   #StatusMsg { color: #a8d8a8; font-size: 11px; }
   #RevertButton {
     background: #3a2020; color: #f87c7c;
@@ -52,18 +52,28 @@
 
 <div class="section">
   <div class="sec-title">&#9312; Reference</div>
-  <div class="sublabel"><span id="RefLabel">-</span></div>
-  <select id="RefSnap" name="RefSnap" class="LuaSelector">
-    <option value="1">-</option>
-  </select>
+  <table width="100%"><tr>
+    <td style="width:58px; padding-right:8px;"><table border="0" cellspacing="2" cellpadding="0" style="border:2px solid #4a4a62;background:#4a4a62;width:52px;height:52px;"><tr><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_tl" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_tl" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_tc" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_tc" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_tr" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_tr" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td></tr><tr><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_ml" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_ml" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_mc" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_mc" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_mr" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_mr" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td></tr><tr><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_bl" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_bl" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_bc" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_bc" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Ref_br" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Ref_br" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td></tr></table></td>
+    <td>
+      <div class="nodelbl">Node / Material</div>
+      <select id="RefNode" name="RefNode" class="LuaSelector">
+        <option value="1">-</option>
+      </select>
+    </td>
+  </tr></table>
 </div>
 
 <div class="section">
   <div class="sec-title">&#9313; Target (will move)</div>
-  <div class="sublabel"><span id="TgtLabel">-</span></div>
-  <select id="TgtSnap" name="TgtSnap" class="LuaSelector">
-    <option value="1">-</option>
-  </select>
+  <table width="100%"><tr>
+    <td style="width:58px; padding-right:8px;"><table border="0" cellspacing="2" cellpadding="0" style="border:2px solid #4a4a62;background:#4a4a62;width:52px;height:52px;"><tr><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_tl" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_tl" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_tc" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_tc" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_tr" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_tr" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td></tr><tr><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_ml" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_ml" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_mc" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_mc" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_mr" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_mr" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td></tr><tr><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_bl" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_bl" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_bc" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_bc" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td><td style="width:14px;height:14px;background:#3a3a52;padding:0;"><BUTTON CLASS="LuaButton" ID="Tgt_br" type=button style="width:14px;height:14px;background:#3a3a52;border:none;padding:0;margin:0;cursor:pointer;display:block;"><span id="lbl_Tgt_br" style="color:#7c9ef8;font-weight:bold;font-size:10px;"> </span></BUTTON></td></tr></table></td>
+    <td>
+      <div class="nodelbl">Node</div>
+      <select id="TgtNode" name="TgtNode" class="LuaSelector">
+        <option value="1">-</option>
+      </select>
+    </td>
+  </tr></table>
 </div>
 
 <div class="section">
@@ -77,7 +87,7 @@
       <td><input type="text" id="DesiredDY" name="DesiredDY"></td>
       <td style="width:8px;"></td>
       <td>
-        <BUTTON style="background:#1e3a1e;color:#a8d8a8;border:1px solid #3a6a3a;font-size:11px;padding:3px 12px;font-weight:bold;cursor:pointer;" CLASS="LuaButton" ID="ApplyTrigger" type=submit>Apply</BUTTON>
+        <BUTTON style="background:#1e3a1e;color:#a8d8a8;border:1px solid #3a6a3a;font-size:11px;padding:3px 12px;font-weight:bold;cursor:pointer;" CLASS="LuaButton" ID="ApplyTrigger" type=button>Apply</BUTTON>
       </td>
     </tr>
   </table>

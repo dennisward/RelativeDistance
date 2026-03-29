@@ -1,6 +1,6 @@
 -- VECTRIC LUA SCRIPT
 -- ============================================================
---  VectorPosition Gadget  v1.0
+--  RelativeDistance Gadget  v2.0
 --  Select 1 or 2 vectors:
 --    1 vector  -> positions it relative to material edges
 --    2 vectors -> positions 2nd relative to 1st
@@ -16,17 +16,36 @@ VECTRIC_GADGET_WORKS_WITH_VERSIONS_ABOVE = 9.0
 
 local g_job       = nil
 local g_tgt_obj   = nil
-local g_units     = "in"
 local g_orig_x    = 0
 local g_orig_y    = 0
-local g_ref_snaps = {}
-local g_tgt_snaps = {}
+local g_ref_snaps = {}   -- all ref snap points
+local g_tgt_snaps = {}   -- all tgt snap points
 
-local function Fmt(v)
-    return string.format("%.4f %s", v, g_units)
-end
+-- Currently selected snap point for ref and tgt
+-- Set by either the grid buttons OR the node dropdown
+local g_ref_snap  = nil
+local g_tgt_snap  = nil
 
--- ── Snap points including material ───────────────────────────
+-- ── Snap point tables ─────────────────────────────────────────
+local CELL_KEYS = {"tl","tc","tr","ml","mc","mr","bl","bc","br"}
+
+local BBOX_LABEL = {
+    tl="BBox Top-Left",   tc="BBox Top-Center", tr="BBox Top-Right",
+    ml="BBox Mid-Left",   mc="BBox Center",      mr="BBox Mid-Right",
+    bl="BBox Bot-Left",   bc="BBox Bot-Center",  br="BBox Bot-Right",
+}
+
+local LABEL_CELL = {}
+for k, v in pairs(BBOX_LABEL) do LABEL_CELL[v] = k end
+
+-- Grid key to index in the first 9 snap points (works for both BBox and Material)
+local CELL_IDX = {
+    tl=1, tc=2, tr=3,
+    ml=4, mc=5, mr=6,
+    bl=7, bc=8, br=9,
+}
+
+-- ── Helpers ───────────────────────────────────────────────────
 local function GetSnapPoints(cad_obj, mat_w, mat_h, include_material)
     local pts = {}
     local bb  = cad_obj:GetBoundingBox()
@@ -76,76 +95,83 @@ local function GetSnapPoints(cad_obj, mat_w, mat_h, include_material)
     return pts
 end
 
--- ── Material-only snap points (for single-vector reference) ──
 local function GetMaterialSnapPoints(mat_w, mat_h)
-    local pts = {}
-    local function add(lbl, x, y)
-        table.insert(pts, {label=lbl, x=x, y=y})
-    end
-    add("Material Top-Left",   0,       mat_h)
-    add("Material Top-Center", mat_w/2, mat_h)
-    add("Material Top-Right",  mat_w,   mat_h)
-    add("Material Mid-Left",   0,       mat_h/2)
-    add("Material Center",     mat_w/2, mat_h/2)
-    add("Material Mid-Right",  mat_w,   mat_h/2)
-    add("Material Bot-Left",   0,       0)
-    add("Material Bot-Center", mat_w/2, 0)
-    add("Material Bot-Right",  mat_w,   0)
-    return pts
+    return {
+        {label="Material Top-Left",   x=0,       y=mat_h},
+        {label="Material Top-Center", x=mat_w/2, y=mat_h},
+        {label="Material Top-Right",  x=mat_w,   y=mat_h},
+        {label="Material Mid-Left",   x=0,       y=mat_h/2},
+        {label="Material Center",     x=mat_w/2, y=mat_h/2},
+        {label="Material Mid-Right",  x=mat_w,   y=mat_h/2},
+        {label="Material Bot-Left",   x=0,       y=0},
+        {label="Material Bot-Center", x=mat_w/2, y=0},
+        {label="Material Bot-Right",  x=mat_w,   y=0},
+    }
 end
 
-local function FindSnap(snaps, label)
+local function FindSnapByLabel(snaps, label)
     for _, p in ipairs(snaps) do
         if p.label == label then return p end
     end
-    return snaps[1]
+    return nil
 end
 
-local function GetCurrentSnaps(dialog)
-    local rp = FindSnap(g_ref_snaps, dialog:GetDropDownListValue("RefSnap"))
-    local tp = FindSnap(g_tgt_snaps, dialog:GetDropDownListValue("TgtSnap"))
-    return rp, tp
+-- ── Graphic helpers ───────────────────────────────────────────
+local function UpdateGrid(dialog, prefix, active_key)
+    for _, key in ipairs(CELL_KEYS) do
+        local lbl_id = "lbl_" .. prefix .. "_" .. key
+        dialog:UpdateLabelField(lbl_id, key == active_key and "X" or " ")
+    end
 end
 
-local function UpdateDisplay(dialog, rp, tp)
-    local dx = tp.x - rp.x
-    local dy = tp.y - rp.y
-    dialog:UpdateTextField("DesiredDX", string.format("%.4f", dx))
-    dialog:UpdateTextField("DesiredDY", string.format("%.4f", dy))
+local function ClearGrid(dialog, prefix)
+    for _, key in ipairs(CELL_KEYS) do
+        dialog:UpdateLabelField("lbl_" .. prefix .. "_" .. key, " ")
+    end
 end
 
+-- ── Update dX/dY fields ───────────────────────────────────────
+local function UpdateFields(dialog)
+    if g_ref_snap and g_tgt_snap then
+        local dx = g_tgt_snap.x - g_ref_snap.x
+        local dy = g_tgt_snap.y - g_ref_snap.y
+        dialog:UpdateTextField("DesiredDX", string.format("%.4f", dx))
+        dialog:UpdateTextField("DesiredDY", string.format("%.4f", dy))
+    end
+end
+
+-- ── Move target ───────────────────────────────────────────────
 local function DoMove(dialog, dx, dy)
-    local rp, tp = GetCurrentSnaps(dialog)
-    local move_x = dx - (tp.x - rp.x)
-    local move_y = dy - (tp.y - rp.y)
+    if not (g_ref_snap and g_tgt_snap) then
+        dialog:SetInnerHtml("StatusMsg", "Select a snap point for both Reference and Target.")
+        return true
+    end
+
+    local move_x = dx - (g_tgt_snap.x - g_ref_snap.x)
+    local move_y = dy - (g_tgt_snap.y - g_ref_snap.y)
 
     if math.abs(move_x) < 1e-9 and math.abs(move_y) < 1e-9 then
         dialog:SetInnerHtml("StatusMsg", "No change needed.")
         return true
     end
 
-    -- Remember which snap indices are selected before rebuilding
-    local ref_label = dialog:GetDropDownListValue("RefSnap")
-    local tgt_label = dialog:GetDropDownListValue("TgtSnap")
-    local ref_idx = 1
-    local tgt_idx = 1
-    for i, p in ipairs(g_ref_snaps) do
-        if p.label == ref_label then ref_idx = i break end
-    end
-    for i, p in ipairs(g_tgt_snaps) do
-        if p.label == tgt_label then tgt_idx = i break end
-    end
-
     g_tgt_obj:Transform(TranslationMatrix2D(Vector2D(move_x, move_y)))
     g_job:Refresh2DView()
 
+    -- Rebuild tgt snaps
     local mb = MaterialBlock()
     g_tgt_snaps = GetSnapPoints(g_tgt_obj, mb.Width, mb.Height, false)
 
-    -- Use same indices to get updated snap coords
-    local rp2 = g_ref_snaps[ref_idx] or g_ref_snaps[1]
-    local tp2  = g_tgt_snaps[tgt_idx] or g_tgt_snaps[1]
-    UpdateDisplay(dialog, rp2, tp2)
+    -- Update selected tgt snap to new position
+    if g_tgt_snap then
+        local new_snap = FindSnapByLabel(g_tgt_snaps, g_tgt_snap.label)
+        if new_snap then
+            g_tgt_snap = new_snap
+        else
+            -- Node label changed (coords in name) - move by same offset
+            g_tgt_snap = {label=g_tgt_snap.label, x=g_tgt_snap.x+move_x, y=g_tgt_snap.y+move_y}
+        end
+    end
 
     local bb = g_tgt_obj:GetBoundingBox()
     dialog:SetInnerHtml("StatusMsg",
@@ -154,22 +180,64 @@ local function DoMove(dialog, dx, dy)
     return true
 end
 
--- ── Selector callbacks ────────────────────────────────────────
-function OnLuaSelector_RefSnap(dialog)
-    local rp, tp = GetCurrentSnaps(dialog)
-    UpdateDisplay(dialog, rp, tp)
+-- ── Grid cell clicked ─────────────────────────────────────────
+local function OnGridClick(dialog, prefix, key)
+    local idx = CELL_IDX[key]
+    if not idx then return end
+
+    local snaps = (prefix == "Ref") and g_ref_snaps or g_tgt_snaps
+    local snap = snaps[idx]
+    if not snap then return end
+
+    if prefix == "Ref" then
+        g_ref_snap = snap
+    else
+        g_tgt_snap = snap
+    end
+
+    UpdateGrid(dialog, prefix, key)
+    UpdateFields(dialog)
     dialog:SetInnerHtml("StatusMsg", "&nbsp;")
+end
+
+-- ── Catch-all for grid cell buttons ──────────────────────────
+function OnLuaButton_XXXX(button_id, dialog)
+    local prefix, key = string.match(button_id, "^(Ref)_(%a%a)$")
+    if not prefix then
+        prefix, key = string.match(button_id, "^(Tgt)_(%a%a)$")
+    end
+    if prefix and key then
+        OnGridClick(dialog, prefix, key)
+    end
     return true
 end
 
-function OnLuaSelector_TgtSnap(dialog)
-    local rp, tp = GetCurrentSnaps(dialog)
-    UpdateDisplay(dialog, rp, tp)
-    dialog:SetInnerHtml("StatusMsg", "&nbsp;")
+-- ── Node dropdown changed ─────────────────────────────────────
+function OnLuaSelector_RefNode(dialog)
+    local label = dialog:GetDropDownListValue("RefNode")
+    local snap = FindSnapByLabel(g_ref_snaps, label)
+    if snap then
+        g_ref_snap = snap
+        ClearGrid(dialog, "Ref")
+        UpdateFields(dialog)
+        dialog:SetInnerHtml("StatusMsg", "&nbsp;")
+    end
     return true
 end
 
--- ── Button callbacks ──────────────────────────────────────────
+function OnLuaSelector_TgtNode(dialog)
+    local label = dialog:GetDropDownListValue("TgtNode")
+    local snap = FindSnapByLabel(g_tgt_snaps, label)
+    if snap then
+        g_tgt_snap = snap
+        ClearGrid(dialog, "Tgt")
+        UpdateFields(dialog)
+        dialog:SetInnerHtml("StatusMsg", "&nbsp;")
+    end
+    return true
+end
+
+-- ── Apply ─────────────────────────────────────────────────────
 function OnLuaButton_ApplyTrigger(dialog)
     local dx = tonumber(dialog:GetTextField("DesiredDX"))
     local dy = tonumber(dialog:GetTextField("DesiredDY"))
@@ -177,10 +245,11 @@ function OnLuaButton_ApplyTrigger(dialog)
         dialog:SetInnerHtml("StatusMsg", "Enter valid dX and dY values.")
         return true
     end
-    return DoMove(dialog, dx, dy)
+    DoMove(dialog, dx, dy)
+    return true
 end
 
-
+-- ── Revert ────────────────────────────────────────────────────
 function OnLuaButton_RevertButton(dialog)
     local bb = g_tgt_obj:GetBoundingBox()
     local move_x = g_orig_x - bb.MinX
@@ -191,27 +260,9 @@ function OnLuaButton_RevertButton(dialog)
         return true
     end
 
-    local ref_label = dialog:GetDropDownListValue("RefSnap")
-    local tgt_label = dialog:GetDropDownListValue("TgtSnap")
-    local ref_idx = 1
-    local tgt_idx = 1
-    for i, p in ipairs(g_ref_snaps) do
-        if p.label == ref_label then ref_idx = i break end
-    end
-    for i, p in ipairs(g_tgt_snaps) do
-        if p.label == tgt_label then tgt_idx = i break end
-    end
-
     g_tgt_obj:Transform(TranslationMatrix2D(Vector2D(move_x, move_y)))
     g_job:Refresh2DView()
-
-    local mb = MaterialBlock()
-    g_tgt_snaps = GetSnapPoints(g_tgt_obj, mb.Width, mb.Height, false)
-
-    local rp = g_ref_snaps[ref_idx] or g_ref_snaps[1]
-    local tp  = g_tgt_snaps[tgt_idx] or g_tgt_snaps[1]
-    UpdateDisplay(dialog, rp, tp)
-    dialog:SetInnerHtml("StatusMsg", "Reverted to original position.")
+    dialog:SetInnerHtml("StatusMsg", "Reverted. Click Close to exit.")
     return true
 end
 
@@ -232,7 +283,6 @@ function main(script_path)
         return false
     end
 
-    -- Collect up to 2 selected vectors
     local vecs = {}
     local pos  = sel:GetHeadPosition()
     while pos ~= nil and #vecs < 2 do
@@ -252,64 +302,59 @@ function main(script_path)
     local mb    = MaterialBlock()
     local mat_w = mb.Width
     local mat_h = mb.Height
-    g_units     = mb.InMM and "mm" or "in"
 
-    local ref_label = ""
-    local tgt_label = ""
-    local ref_default_idx = 1
-    local tgt_default_idx = 1  -- First Entry
+    local ref_obj = nil
+    local ref_is_material = false
 
     if #vecs == 1 then
-        -- Single vector: reference = material, target = the vector
-        g_tgt_obj   = vecs[1]
-        g_ref_snaps = GetMaterialSnapPoints(mat_w, mat_h)
-        g_tgt_snaps = GetSnapPoints(g_tgt_obj, mat_w, mat_h, false)
-        ref_label   = string.format("Material  [0, 0  to  %.3f, %.3f]", mat_w, mat_h)
-        local tgt_bb = g_tgt_obj:GetBoundingBox()
-        tgt_label   = string.format("Vector  [%.3f, %.3f  to  %.3f, %.3f]",
-                          tgt_bb.MinX, tgt_bb.MinY, tgt_bb.MaxX, tgt_bb.MaxY)
-        ref_default_idx = 5  -- Material Center
+        g_tgt_obj       = vecs[1]
+        g_ref_snaps     = GetMaterialSnapPoints(mat_w, mat_h)
+        g_tgt_snaps     = GetSnapPoints(g_tgt_obj, mat_w, mat_h, false)
+        ref_is_material = true
     else
-        -- Two vectors: reference = 1st, target = 2nd
-        local ref_obj = vecs[1]
-        g_tgt_obj     = vecs[2]
-        -- Reference includes material snap points
-        g_ref_snaps   = GetSnapPoints(ref_obj, mat_w, mat_h, true)
-        -- Target does NOT include material snap points
-        g_tgt_snaps   = GetSnapPoints(g_tgt_obj, mat_w, mat_h, false)
-        local ref_bb  = ref_obj:GetBoundingBox()
-        local tgt_bb  = g_tgt_obj:GetBoundingBox()
-        ref_label     = string.format("Reference  [%.3f, %.3f  to  %.3f, %.3f]",
-                            ref_bb.MinX, ref_bb.MinY, ref_bb.MaxX, ref_bb.MaxY)
-        tgt_label     = string.format("Target  [%.3f, %.3f  to  %.3f, %.3f]",
-                            tgt_bb.MinX, tgt_bb.MinY, tgt_bb.MaxX, tgt_bb.MaxY)
+        ref_obj     = vecs[1]
+        g_tgt_obj   = vecs[2]
+        g_ref_snaps = GetSnapPoints(ref_obj, mat_w, mat_h, false)
+        g_tgt_snaps = GetSnapPoints(g_tgt_obj, mat_w, mat_h, false)
     end
 
-    -- Store original target position for revert
+    -- Default selections: BBox Top-Left (index 1)
+    g_ref_snap = g_ref_snaps[1]
+    g_tgt_snap = g_tgt_snaps[1]
+
     local orig_bb = g_tgt_obj:GetBoundingBox()
     g_orig_x = orig_bb.MinX
     g_orig_y = orig_bb.MinY
 
-    local ref_default = g_ref_snaps[ref_default_idx] or g_ref_snaps[1]
-    local tgt_default = g_tgt_snaps[tgt_default_idx] or g_tgt_snaps[1]
-    local init_dx = tgt_default.x - ref_default.x
-    local init_dy = tgt_default.y - ref_default.y
+    local init_dx = g_tgt_snap.x - g_ref_snap.x
+    local init_dy = g_tgt_snap.y - g_ref_snap.y
 
     local html_path = "file:" .. script_path .. "\\RelativeDistance.html"
-    local dialog = HTML_Dialog(false, html_path, 460, 420, "Relative Distance")
+    local dialog = HTML_Dialog(false, html_path, 480, 440, "Relative Distance")
 
-    dialog:AddLabelField("RefLabel", ref_label)
-    dialog:AddLabelField("TgtLabel", tgt_label)
-    dialog:AddLabelField("StatusMsg", "Choose snap points, enter distances, click Apply.")
+    dialog:AddLabelField("StatusMsg", "Click a grid point or select a node, then click Apply.")
 
-    dialog:AddDropDownList("RefSnap", ref_default.label)
-    for _, p in ipairs(g_ref_snaps) do
-        dialog:AddDropDownListValue("RefSnap", p.label)
+    -- Register grid cell label spans, default tl highlighted
+    for _, key in ipairs(CELL_KEYS) do
+        dialog:AddLabelField("lbl_Ref_" .. key, key == "tl" and "X" or " ")
+        dialog:AddLabelField("lbl_Tgt_" .. key, key == "tl" and "X" or " ")
     end
 
-    dialog:AddDropDownList("TgtSnap", tgt_default.label)
+    -- Node-only dropdowns (no BBox entries)
+    dialog:AddDropDownList("RefNode", "- Node -")
+    dialog:AddDropDownListValue("RefNode", "- Node -")
+    for _, p in ipairs(g_ref_snaps) do
+        if string.sub(p.label, 1, 4) ~= "BBox" then
+            dialog:AddDropDownListValue("RefNode", p.label)
+        end
+    end
+
+    dialog:AddDropDownList("TgtNode", "- Node -")
+    dialog:AddDropDownListValue("TgtNode", "- Node -")
     for _, p in ipairs(g_tgt_snaps) do
-        dialog:AddDropDownListValue("TgtSnap", p.label)
+        if string.sub(p.label, 1, 4) ~= "BBox" then
+            dialog:AddDropDownListValue("TgtNode", p.label)
+        end
     end
 
     dialog:AddTextField("DesiredDX", string.format("%.4f", init_dx))
