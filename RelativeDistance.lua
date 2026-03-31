@@ -25,6 +25,12 @@ local g_tgt_snaps = {}   -- all tgt snap points
 -- Set by either the grid buttons OR the node dropdown
 local g_ref_snap  = nil
 local g_tgt_snap  = nil
+-- Track which mode is active: "bbox" or "node"
+local g_ref_mode     = "bbox"
+local g_tgt_mode     = "bbox"
+-- Track last active bbox key for each
+local g_ref_bbox_key = "tl"
+local g_tgt_bbox_key = "tl" 
 
 -- ── Snap point tables ─────────────────────────────────────────
 local CELL_KEYS = {"tl","tc","tr","ml","mc","mr","bl","bc","br"}
@@ -66,17 +72,48 @@ local function GetSnapPoints(cad_obj, mat_w, mat_h, include_material)
     add("BBox Bot-Center",  cx,  mny)
     add("BBox Bot-Right",   mxx, mny)
 
+    -- Try GetContour (works for vcCadContour)
     local ok, contour = pcall(function() return cad_obj:GetContour() end)
-    if ok and contour then
+    if ok and contour and contour.Count and contour.Count > 0 then
         local nmax  = math.min(contour.Count, 50)
         local c_pos = contour:GetHeadPosition()
         local n = 0
+        local last_span = nil
         while c_pos ~= nil and n < nmax do
             local span
             span, c_pos = contour:GetNext(c_pos)
             n = n + 1
-            local pt = span.StartPoint2D
-            add(string.format("Node %d (%.4f, %.4f)", n, pt.X, pt.Y), pt.X, pt.Y)
+            local ok_pt, pt = pcall(function() return span.StartPoint2D end)
+            if ok_pt and pt then
+                add(string.format("Node %d (%.4f, %.4f)", n, pt.X, pt.Y), pt.X, pt.Y)
+            end
+            last_span = span
+        end
+        -- Add end point of last span (catches final node of open polylines)
+        if last_span then
+            local ok_ep, ep = pcall(function() return last_span.EndPoint2D end)
+            if ok_ep and ep then
+                n = n + 1
+                add(string.format("Node %d (%.4f, %.4f)", n, ep.X, ep.Y), ep.X, ep.Y)
+            end
+        end
+    else
+        -- Try CastCadObjectToCadPolyline for polylines
+        local ok2, poly = pcall(function() return CastCadObjectToCadPolyline(cad_obj) end)
+        if ok2 and poly then
+            local ok3, contour2 = pcall(function() return poly:GetContour() end)
+            if ok3 and contour2 and contour2.Count and contour2.Count > 0 then
+                local nmax  = math.min(contour2.Count, 50)
+                local c_pos = contour2:GetHeadPosition()
+                local n = 0
+                while c_pos ~= nil and n < nmax do
+                    local span
+                    span, c_pos = contour2:GetNext(c_pos)
+                    n = n + 1
+                    local pt = span.StartPoint2D
+                    add(string.format("Node %d (%.4f, %.4f)", n, pt.X, pt.Y), pt.X, pt.Y)
+                end
+            end
         end
     end
 
@@ -130,6 +167,28 @@ local function ClearGrid(dialog, prefix)
     end
 end
 
+local function ShowBBoxMode(dialog, prefix)
+    dialog:SetInnerHtml(prefix .. "GridPanel", MakeGrid(prefix))
+    dialog:SetInnerHtml(prefix .. "NodePanel", "")
+    dialog:SetInnerHtml(prefix .. "TabBBox", '<BUTTON CLASS="LuaButton" ID="' .. prefix .. 'TabBBox" type=button style="' .. TAB_BBOX_ON .. '">BBox</BUTTON>')
+    dialog:SetInnerHtml(prefix .. "TabNode", '<BUTTON CLASS="LuaButton" ID="' .. prefix .. 'TabNode" type=button style="' .. TAB_NODE_OFF .. '">Node</BUTTON>')
+end
+
+local function ShowNodeMode(dialog, prefix, snaps)
+    local drop = '<select id="' .. prefix .. 'Node" name="' .. prefix .. 'Node" class="LuaSelector" style="width:100%;"><option value="1">- Node -</option>'
+    for _, p in ipairs(snaps) do
+        if string.sub(p.label, 1, 4) ~= "BBox" then
+            drop = drop .. '<option>' .. p.label .. '</option>'
+        end
+    end
+    drop = drop .. '</select>'
+    dialog:SetInnerHtml(prefix .. "NodePanel", drop)
+    dialog:SetInnerHtml(prefix .. "GridPanel", "")
+    dialog:SetInnerHtml(prefix .. "TabBBox", '<BUTTON CLASS="LuaButton" ID="' .. prefix .. 'TabBBox" type=button style="' .. TAB_BBOX_OFF .. '">BBox</BUTTON>')
+    dialog:SetInnerHtml(prefix .. "TabNode", '<BUTTON CLASS="LuaButton" ID="' .. prefix .. 'TabNode" type=button style="' .. TAB_NODE_ON .. '">Node</BUTTON>')
+end
+
+
 -- ── Update dX/dY fields ───────────────────────────────────────
 local function UpdateFields(dialog)
     if g_ref_snap and g_tgt_snap then
@@ -182,6 +241,10 @@ end
 
 -- ── Grid cell clicked ─────────────────────────────────────────
 local function OnGridClick(dialog, prefix, key)
+    -- Grid is only active in bbox mode
+    local mode = (prefix == "Ref") and g_ref_mode or g_tgt_mode
+    if mode ~= "bbox" then return end
+
     local idx = CELL_IDX[key]
     if not idx then return end
 
@@ -191,8 +254,10 @@ local function OnGridClick(dialog, prefix, key)
 
     if prefix == "Ref" then
         g_ref_snap = snap
+        g_ref_bbox_key = key
     else
         g_tgt_snap = snap
+        g_tgt_bbox_key = key
     end
 
     UpdateGrid(dialog, prefix, key)
@@ -215,10 +280,22 @@ end
 -- ── Node dropdown changed ─────────────────────────────────────
 function OnLuaSelector_RefNode(dialog)
     local label = dialog:GetDropDownListValue("RefNode")
-    if label == "- Node -" or label == "- Grid Only -" then return true end
+    if label == "- BBox -" or label == "- Material BBox -" then
+        -- Activate bbox mode - restore last grid selection
+        g_ref_mode = "bbox"
+        UpdateGrid(dialog, "Ref", g_ref_bbox_key)
+        local snap = g_ref_snaps[CELL_IDX[g_ref_bbox_key]]
+        if snap then
+            g_ref_snap = snap
+            UpdateFields(dialog)
+        end
+        dialog:SetInnerHtml("StatusMsg", "&nbsp;")
+        return true
+    end
     local snap = FindSnapByLabel(g_ref_snaps, label)
     if snap then
         g_ref_snap = snap
+        g_ref_mode = "node"
         ClearGrid(dialog, "Ref")
         UpdateFields(dialog)
         dialog:SetInnerHtml("StatusMsg", "&nbsp;")
@@ -228,15 +305,28 @@ end
 
 function OnLuaSelector_TgtNode(dialog)
     local label = dialog:GetDropDownListValue("TgtNode")
+    if label == "- BBox -" or label == "- Material BBox -" then
+        g_tgt_mode = "bbox"
+        UpdateGrid(dialog, "Tgt", g_tgt_bbox_key)
+        local snap = g_tgt_snaps[CELL_IDX[g_tgt_bbox_key]]
+        if snap then
+            g_tgt_snap = snap
+            UpdateFields(dialog)
+        end
+        dialog:SetInnerHtml("StatusMsg", "&nbsp;")
+        return true
+    end
     local snap = FindSnapByLabel(g_tgt_snaps, label)
     if snap then
         g_tgt_snap = snap
+        g_tgt_mode = "node"
         ClearGrid(dialog, "Tgt")
         UpdateFields(dialog)
         dialog:SetInnerHtml("StatusMsg", "&nbsp;")
     end
     return true
 end
+
 
 -- ── Apply ─────────────────────────────────────────────────────
 function OnLuaButton_ApplyTrigger(dialog)
@@ -290,7 +380,7 @@ function main(script_path)
         local obj
         obj, pos = sel:GetNext(pos)
         local c = obj.ClassName
-        if c == "vcCadContour" or c == "vcCadObjectGroup" then
+        if c == "vcCadContour" or c == "vcCadObjectGroup" or c == "vcCadPolyline" then
             table.insert(vecs, obj)
         end
     end
@@ -322,6 +412,10 @@ function main(script_path)
     -- Default selections: BBox Top-Left (index 1)
     g_ref_snap = g_ref_snaps[1]
     g_tgt_snap = g_tgt_snaps[1]
+    g_ref_mode     = "bbox"
+    g_tgt_mode     = "bbox"
+    g_ref_bbox_key = "tl"
+    g_tgt_bbox_key = "tl" 
 
     local orig_bb = g_tgt_obj:GetBoundingBox()
     g_orig_x = orig_bb.MinX
@@ -341,15 +435,15 @@ function main(script_path)
         dialog:AddLabelField("lbl_Tgt_" .. key, key == "tl" and "X" or " ")
     end
 
-    -- Node-only dropdowns (no BBox entries)
-    -- In single-vector mode, ref is material grid only - disable node dropdown
+
+
+    -- Node dropdowns
     if ref_is_material then
-        -- Single vector mode: ref is material grid only, show disabled dropdown
-        dialog:AddDropDownList("RefNode", "- Grid Only -")
-        dialog:AddDropDownListValue("RefNode", "- Grid Only -")
+        dialog:AddDropDownList("RefNode", "- Material BBox -")
+        dialog:AddDropDownListValue("RefNode", "- Material BBox -")
     else
-        dialog:AddDropDownList("RefNode", "- Node -")
-        dialog:AddDropDownListValue("RefNode", "- Node -")
+        dialog:AddDropDownList("RefNode", "- BBox -")
+        dialog:AddDropDownListValue("RefNode", "- BBox -")
         for _, p in ipairs(g_ref_snaps) do
             if string.sub(p.label, 1, 4) ~= "BBox" then
                 dialog:AddDropDownListValue("RefNode", p.label)
@@ -357,8 +451,8 @@ function main(script_path)
         end
     end
 
-    dialog:AddDropDownList("TgtNode", "- Node -")
-    dialog:AddDropDownListValue("TgtNode", "- Node -")
+    dialog:AddDropDownList("TgtNode", "- BBox -")
+    dialog:AddDropDownListValue("TgtNode", "- BBox -")
     for _, p in ipairs(g_tgt_snaps) do
         if string.sub(p.label, 1, 4) ~= "BBox" then
             dialog:AddDropDownListValue("TgtNode", p.label)
