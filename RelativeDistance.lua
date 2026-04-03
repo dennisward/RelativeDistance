@@ -79,6 +79,7 @@ local function GetSnapPoints(cad_obj, mat_w, mat_h, include_material)
         local c_pos = contour:GetHeadPosition()
         local n = 0
         local last_span = nil
+        local first_x, first_y = nil, nil
         while c_pos ~= nil and n < nmax do
             local span
             span, c_pos = contour:GetNext(c_pos)
@@ -86,15 +87,19 @@ local function GetSnapPoints(cad_obj, mat_w, mat_h, include_material)
             local ok_pt, pt = pcall(function() return span.StartPoint2D end)
             if ok_pt and pt then
                 add(string.format("Node %d (%.4f, %.4f)", n, pt.X, pt.Y), pt.X, pt.Y)
+                if first_x == nil then first_x = pt.X; first_y = pt.Y end
             end
             last_span = span
         end
-        -- Add end point of last span (catches final node of open polylines)
+        -- Add end point of last span only if different from first node (open polyline)
         if last_span then
             local ok_ep, ep = pcall(function() return last_span.EndPoint2D end)
             if ok_ep and ep then
-                n = n + 1
-                add(string.format("Node %d (%.4f, %.4f)", n, ep.X, ep.Y), ep.X, ep.Y)
+                local dist = math.sqrt((ep.X - first_x)^2 + (ep.Y - first_y)^2)
+                if dist > 1e-6 then
+                    n = n + 1
+                    add(string.format("Node %d (%.4f, %.4f)", n, ep.X, ep.Y), ep.X, ep.Y)
+                end
             end
         end
     else
@@ -234,7 +239,7 @@ local function DoMove(dialog, dx, dy)
 
     local bb = g_tgt_obj:GetBoundingBox()
     dialog:SetInnerHtml("StatusMsg",
-        string.format("Moved. Target: [%.3f, %.3f  to  %.3f, %.3f]",
+        string.format("Moved. Object: [%.3f, %.3f  to  %.3f, %.3f]",
             bb.MinX, bb.MinY, bb.MaxX, bb.MaxY))
     return true
 end
@@ -427,7 +432,7 @@ function main(script_path)
     local html_path = "file:" .. script_path .. "\\RelativeDistance.html"
     local dialog = HTML_Dialog(false, html_path, 480, 440, "Relative Distance")
 
-    dialog:AddLabelField("StatusMsg", "Click a grid point or select a node, then click Apply.")
+    dialog:AddLabelField("StatusMsg", "Select Reference and Object snap points, set dX and dY, then click Apply.")
 
     -- Register grid cell label spans, default tl highlighted
     for _, key in ipairs(CELL_KEYS) do
